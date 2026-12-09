@@ -2019,7 +2019,8 @@ quiet_voice: dict | None = None  # the last batch's voice when it was very quiet
 
 def note_voice(result: dict) -> None:
     """After a batch: remember its voice for the banner when it was very quiet, forget it when it was not. A batch
-    transcribed again says nothing about the microphone now."""
+    transcribed again says nothing about the microphone now, nor does one in which the user said nothing (no
+    voice: see spoken_voice)."""
     global quiet_voice
     voice = result.get("voice")
     if voice is None or result.get("retranscribed"):
@@ -2308,6 +2309,13 @@ def whisper_words(segments: list[dict]) -> list[tuple[float, float, str]]:
             else:
                 words[-1][1], words[-1][2] = max(words[-1][1], t), words[-1][2] + text
     return [(f, t, w) for f, t, w in words if w]
+
+
+def spoken_voice(voice: dict, mine: list) -> dict | None:
+    """How loud the user's voice was in a clip, or None when the microphone gave no sentence of the user's (mine:
+    after drop_echoes): then its level is that of silence, not of a quiet voice. Only the call spoke, or nobody,
+    and voice processing takes what the speakers play out of the microphone."""
+    return voice if voice and mine else None
 
 
 def drop_echoes(mine: list, call: list) -> list:
@@ -3187,7 +3195,7 @@ def process_batch(job: dict, d: Path) -> dict:
             continue
         mine, l = transcribe(s, a, b, work, i, job.get("service") or "")
         heard += last_words
-        voices += [dict(last_voice)] if last_voice else []
+        level = dict(last_voice)  # the call's transcription below forgets it
         lang = lang or l
         if s.call:  # the other people in a call: their own sentences, marked CALL
             res, l = transcribe(s, a, b, work, i, job.get("service") or "", call=True)
@@ -3195,6 +3203,7 @@ def process_batch(job: dict, d: Path) -> dict:
             from_call.update(res)
             lang = lang or l
             mine = drop_echoes(mine, res)  # the call from the speakers, heard by the microphone too
+        voices += [v] if (v := spoken_voice(level, mine)) else []
         speech += mine
     speech.sort()
     calls = [k for k, x in enumerate(speech) if x in from_call]  # which sentences others in a call said

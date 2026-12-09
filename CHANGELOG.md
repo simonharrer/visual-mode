@@ -2,6 +2,11 @@
 
 What changed for you in each version of /visual. `visual-mode update` brings you the latest.
 
+## 1.12.1 (2026-12-09)
+
+- "Your voice was very quiet" no longer appears for a batch in which you said nothing (silence, or only the
+  other people in a call spoke), nor does the timeline's `Sound:` line.
+
 ## 1.12.0 (2026-12-02)
 
 - The widget's Log shows what became of each batch: being implemented, done, or a question in the terminal,

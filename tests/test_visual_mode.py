@@ -640,6 +640,16 @@ def test_a_quiet_batch_shows_in_the_banner_while_its_microphone_is_used(monkeypa
     assert vm.voice_problem(mic) is None
 
 
+def test_silence_on_the_microphone_is_not_a_quiet_voice():
+    level = {"db": -84.4, "mic": "LG UltraFine Display Audio", "seconds": 30, "gain": 0.0}
+    assert vm.spoken_voice(level, []) is None  # only the call spoke, or nobody
+    said = [(1.0, 2.5, "Make this button bigger.")]
+    assert vm.spoken_voice(level, said) == level
+    assert vm.spoken_voice({}, said) is None  # no microphone
+    call = [(1.1, 2.6, "Make this button bigger.")]
+    assert vm.spoken_voice(level, vm.drop_echoes(said, call)) is None  # the call, heard from the speakers
+
+
 # -- playing a batch's video -----------------------------------------------------------------------------------------
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
