@@ -2014,6 +2014,99 @@ def raise_voice(wav: Path, level: float) -> float:
     return round(gain, 1)
 
 
+# The options window's input level: an ffmpeg that only listens (MicMonitor) writes the microphone's level (RMS, dB,
+# as voice_level measures it) every tenth of a second; the window shows it as bars. Not while recording: the
+# recording's own ffmpeg passes its sound on in bursts, up to 2 s late, too late for a live meter.
+METER_SPEECH = -50.0  # dB: below this the microphone hears silence or the room, not a voice
+METER_STEPS = (-60.0, METER_SPEECH, -40.0, VOICE_QUIET, -25.0, VOICE_TARGET)  # the bars' scale: 0 … 1 in fifths
+
+
+def meter_filter(path: Path) -> str:
+    """The audio filter that writes a sound's level to path every tenth of a second and passes the sound on (at
+    48 kHz, the rate the recordings have anyway)."""
+    return ("aresample=48000,asetnsamples=n=4800:p=0,astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=RMS_level,"
+            "ametadata=mode=print:key=lavfi.astats.Overall.RMS_level:direct=1:file='"
+            + str(path).replace("\\", "/").replace("'", "") + "'")
+
+
+def read_levels(path: Path, seconds: float = 4.0) -> list[float]:
+    """The levels (dB) of the last seconds that meter_filter wrote to path, oldest first. Empty when there are
+    none or the file stopped growing: no sound arrives."""
+    try:
+        if now() - path.stat().st_mtime > 1.5:
+            return []
+        with path.open("rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 4096))
+            tail = f.read().decode(errors="replace").replace("=-inf", "=-91")
+    except OSError:
+        return []
+    levels = [max(-91.0, float(x)) for x in re.findall(r"RMS_level=(-?\d+(?:\.\d+)?)\s", tail)]
+    return levels[-int(seconds * 10):]
+
+
+def meter_reading(levels: list[float]) -> tuple[float, bool]:
+    """What the meter shows for the levels read_levels gave: (how full, 0 … 1, from the loudest of the last 0.3 s,
+    very quiet). Very quiet: the loudest of the last seconds is a voice (above METER_SPEECH) but below VOICE_QUIET,
+    the level the batch's timeline and the banner call very quiet."""
+    if not levels:
+        return 0.0, False
+    now_db, loudest = max(levels[-3:]), max(levels)
+    steps = METER_STEPS
+    if now_db <= steps[0]:
+        full = 0.0
+    elif now_db >= steps[-1]:
+        full = 1.0
+    else:
+        k = next(i for i in range(1, len(steps)) if now_db < steps[i])
+        full = (k - 1 + (now_db - steps[k - 1]) / (steps[k] - steps[k - 1])) / (len(steps) - 1)
+    return full, METER_SPEECH <= loudest < VOICE_QUIET
+
+
+class MicMonitor:
+    """While the options window is open and nothing records: the microphone's level for its meter, from an ffmpeg
+    that only measures (it keeps nothing of the sound)."""
+
+    def __init__(self) -> None:
+        self.proc: subprocess.Popen | None = None
+        self.mic: str | None = None
+        self.started = 0.0
+        self.path = HOME / "level-monitor.txt"
+
+    def levels(self, mic: str) -> list[float]:
+        if WINDOWS or mic == "none":
+            self.stop()
+            return []
+        running = self.proc is not None and self.proc.poll() is None
+        if not running or self.mic != mic:
+            if not running and self.mic == mic and now() - self.started < 5:  # it failed: not again at once
+                return []
+            self.stop()
+            self.mic, self.started = mic, now()
+            self.proc = subprocess.Popen([FFMPEG, "-hide_banner", "-loglevel", "error", "-nostats",
+                                          "-f", "avfoundation", "-i", f":{mic}", "-af", meter_filter(self.path),
+                                          "-f", "null", "-"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                         stderr=subprocess.DEVNULL)
+            log("mic monitor start", mic=mic, pid=self.proc.pid)
+            return []
+        return read_levels(self.path)
+
+    def stop(self) -> None:
+        proc, self.proc = self.proc, None
+        if proc is None:
+            return
+        self.mic = None
+        proc.terminate()
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        self.path.unlink(missing_ok=True)
+        log("mic monitor stop")
+
+
+MIC_MONITOR = MicMonitor()
+
 quiet_voice: dict | None = None  # the last batch's voice when it was very quiet: {"db", "mic", "batch"}
 
 
@@ -4112,6 +4205,35 @@ def run_app() -> None:
         def acceptsFirstMouse_(self, ev):
             return True
 
+    class VisualModeMeter(K.NSView):
+        """The microphone's level as bars (see meter_reading): lit up to how full it is, green, or orange while the
+        voice is very quiet."""
+
+        def drawRect_(self, rect):
+            full, quiet = getattr(self, "vm_reading", (0.0, False))
+            n, b, gap = getattr(self, "vm_bars", 30), self.bounds(), 1.5
+            bw = (b.size.width - gap * (n - 1)) / n
+            lit = int(full * n + 1e-6)
+            on = K.NSColor.systemOrangeColor() if quiet else K.NSColor.systemGreenColor()
+            off = K.NSColor.colorWithWhite_alpha_(0.5, 0.3)
+            for i in range(n):
+                (on if i < lit else off).set()
+                K.NSBezierPath.bezierPathWithRoundedRect_xRadius_yRadius_(
+                    K.NSMakeRect(i * (bw + gap), 0, bw, b.size.height), 1.0, 1.0).fill()
+
+    def meter_view(rect, bars: int, tip: str):
+        m = VisualModeMeter.alloc().initWithFrame_(rect)
+        m.vm_bars, m.vm_reading = bars, (0.0, False)
+        m.setToolTip_(tip)
+        return m
+
+    def show_reading(m, reading) -> None:
+        """Redraw a meter only when what it shows changed."""
+        reading = (round(reading[0], 2), reading[1])
+        if m.vm_reading != reading:
+            m.vm_reading = reading
+            m.setNeedsDisplay_(True)
+
     def symbol(name: str, size: float = 15, weight: float = 0.0, color=None):
         img = K.NSImage.imageWithSystemSymbolName_accessibilityDescription_(name, None)
         if img is None:
@@ -4471,7 +4593,7 @@ def run_app() -> None:
         def buildOptions(self):
             """The options window: everything but the screen and the deliver mode, which stay in the widget.
             Built once, hidden; the gear button, the menu-bar menu and `visual-mode options` show it."""
-            W, H = 480, 548
+            W, H = 480, 572
             w = K.NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
                 K.NSMakeRect(0, 0, W, H), K.NSWindowStyleMaskTitled | K.NSWindowStyleMaskClosable,
                 K.NSBackingStoreBuffered, False)
@@ -4536,35 +4658,41 @@ def run_app() -> None:
             row_label(46, "Microphone")
             self.micpick = popup(46, "onMic:", "Which microphone records; a close one transcribes much better "
                                                "(a change applies at once, also while recording)")
-            self.voicebox = checkbox(R(180, 76, W - 200, 20), "Voice processing, like calls", "onVoiceBox:")
+            row_label(70, "Input level")
+            self.optmeter = meter_view(R(180, 78, W - 200, 8), 30,
+                                       "What your microphone hears: speak as when you record. Orange: your voice "
+                                       "is very quiet, speak closer or raise its input volume (System Settings → "
+                                       "Sound → Input). Rests while recording")
+            v.addSubview_(self.optmeter)
+            self.voicebox = checkbox(R(180, 100, W - 200, 20), "Voice processing, like calls", "onVoiceBox:")
             self.voicebox.setToolTip_("Record the microphone as calls do: automatic gain, less noise, no echo of what "
                                       "your speakers play. Works with the system's input only")
-            self.callbox = checkbox(R(180, 100, W - 200, 20), "Record the call too (the Mac's sound)", "onCallBox:")
+            self.callbox = checkbox(R(180, 124, W - 200, 20), "Record the call too (the Mac's sound)", "onCallBox:")
             self.callbox.setToolTip_("Also record what the Mac plays, such as the other people in a Zoom, Teams or "
                                      "Meet call: their sentences become CALL lines. Tell them they are recorded")
-            row_label(126, "Send automatically")
-            self.autopick = popup(126, "onAuto:", "Send automatically (batches without speech are skipped)")
+            row_label(150, "Send automatically")
+            self.autopick = popup(150, "onAuto:", "Send automatically (batches without speech are skipped)")
             self.auto_steps = []
-            row_label(158, "On screen")
-            self.ringbox = checkbox(R(180, 158, W - 200, 20), "Ring around the mouse cursor", "onRing:")
+            row_label(182, "On screen")
+            self.ringbox = checkbox(R(180, 182, W - 200, 20), "Ring around the mouse cursor", "onRing:")
             self.ringbox.setToolTip_("A ring follows the mouse cursor (grey, red while recording), so that people "
                                      "watching your screen see where you point")
-            self.notebox = checkbox(R(180, 182, W - 200, 20), "Note on the recorded screen", "onNote:")
+            self.notebox = checkbox(R(180, 206, W - 200, 20), "Note on the recorded screen", "onNote:")
             self.notebox.setToolTip_("The “Ready …” / “● REC …” note on the recorded display; the frame stays")
 
-            section(218, "Transcription")
-            row_label(248, "Spoken languages")
-            self.langpick = popup(248, "onLanguages:", "The languages whisper may hear; anything else it detects "
+            section(242, "Transcription")
+            row_label(272, "Spoken languages")
+            self.langpick = popup(272, "onLanguages:", "The languages whisper may hear; anything else it detects "
                                                        "is transcribed again in an allowed one")
             self.lang_items = []
-            row_label(280, "Speech")
-            self.modelpick = popup(280, "onModel:", "Who transcribes: the Mac's own speech recognition, a whisper "
+            row_label(304, "Speech")
+            self.modelpick = popup(304, "onModel:", "Who transcribes: the Mac's own speech recognition, a whisper "
                                                      "model on this Mac, or OpenAI in the cloud (sends the sound to "
                                                      "OpenAI, costs per minute)")
             self.model_items = []
-            self.model_info = text(R(180, 308, W - 200, 16), "", 11, hint)
+            self.model_info = text(R(180, 332, W - 200, 16), "", 11, hint)
             # with OpenAI picked, the API key goes where the model info is (kept in the Keychain, never shown)
-            self.keyfield = K.NSSecureTextField.alloc().initWithFrame_(R(180, 305, W - 200 - 68, 22))
+            self.keyfield = K.NSSecureTextField.alloc().initWithFrame_(R(180, 329, W - 200 - 68, 22))
             self.keyfield.setTarget_(self)
             self.keyfield.setAction_("onOpenAIKey:")
             self.keyfield.cell().setSendsActionOnEndEditing_(True)
@@ -4573,32 +4701,32 @@ def run_app() -> None:
             self.keyfield.setHidden_(True)
             v.addSubview_(self.keyfield)
             self.keytest = K.NSButton.buttonWithTitle_target_action_("Test", self, "onOpenAITest:")
-            self.keytest.setFrame_(R(W - 20 - 62, 303, 62, 26))
+            self.keytest.setFrame_(R(W - 20 - 62, 327, 62, 26))
             self.keytest.setToolTip_("Send one second of silence to OpenAI with the saved key: shows whether the "
                                      "key works and the account can transcribe (costs next to nothing)")
             self.keytest.setHidden_(True)
             v.addSubview_(self.keytest)
             self.key_result = None  # (ok, text) of the last test, shown in the key field until the key changes
-            row_label(332, "Words to expect")
-            self.words = field(R(180, 330, W - 200, 22), "onWords:", "e.g. Entropy Data, ODCS, Orchard",
+            row_label(356, "Words to expect")
+            self.words = field(R(180, 354, W - 200, 22), "onWords:", "e.g. Entropy Data, ODCS, Orchard",
                                "Names and terms whisper should spell right: product names, colleagues, jargon")
-            text(R(180, 356, W - 200, 16), "Written the way they should be spelled.", 11, hint)
+            text(R(180, 380, W - 200, 16), "Written the way they should be spelled.", 11, hint)
 
-            section(384, "Shortcuts")
+            section(408, "Shortcuts")
             self.sc_fields = {}
             for k, (action, title) in enumerate((("record", "Record / pause"), ("send", "Implement"),
                                                   ("copy", "Send to clipboard"))):
                 left = 20 + k * 150
-                text(R(left, 414, 140, 16), title, 11, hint)
-                f = field(R(left, 432, 140, 22), "onShortcut:", "none", "e.g. ctrl+alt+r · empty: no shortcut")
+                text(R(left, 438, 140, 16), title, 11, hint)
+                f = field(R(left, 456, 140, 22), "onShortcut:", "none", "e.g. ctrl+alt+r · empty: no shortcut")
                 f.setTag_(k)
                 self.sc_fields[action] = f
-            self.sc_info = text(R(20, 458, W - 40, 16), "ctrl, alt, cmd or shift with a key, e.g. ctrl+alt+r; "
+            self.sc_info = text(R(20, 482, W - 40, 16), "ctrl, alt, cmd or shift with a key, e.g. ctrl+alt+r; "
                                 "empty = no shortcut", 11, hint)
 
-            section(482, "Video")
-            row_label(508, "Keep a batch's video")
-            self.videopick = popup(508, "onVideo:", "How long a batch keeps its video with sound, so that the "
+            section(506, "Video")
+            row_label(532, "Keep a batch's video")
+            self.videopick = popup(532, "onVideo:", "How long a batch keeps its video with sound, so that the "
                                                     "agent can take a closer look (`visual-mode frames`) and "
                                                     "you can listen again")
             self.video_items = []
@@ -4917,6 +5045,18 @@ def run_app() -> None:
             self.compactbtn.setImage_(symbol("chevron.down" if compact else "chevron.up", 10))
             self.compactbtn.setToolTip_("Show the whole widget" if compact else "Show only the buttons")
             self.mi_compact.setTitle_("Whole widget" if compact else "Compact widget")
+
+        @objc.python_method
+        def syncMeter(self):
+            """The options window's input level, while it is open and nothing records (MIC_MONITOR runs only
+            then: a recording has the microphone)."""
+            if not self.options.isVisible() or ctl.recording or ctl.starting:
+                MIC_MONITOR.stop()
+                show_reading(self.optmeter, (0.0, False))
+                return
+            if self.n % 30 == 0 or getattr(self, "meter_mic", None) is None:
+                self.meter_mic = default_audio_device()  # asks the system: once a second
+            show_reading(self.optmeter, meter_reading(MIC_MONITOR.levels(self.meter_mic)))
 
         @objc.python_method
         def syncShortcuts(self):
@@ -5518,6 +5658,9 @@ def run_app() -> None:
             ctl.tick()
             lap("sample")
             self.n += 1
+            if self.n % 3 == 0:  # the options window's input level: 10 Hz
+                self.syncMeter()
+                lap("meter")
             if self.n % 6 and t > self.fast_until:  # 5 Hz, but 30 Hz right after a click
                 self.logSlow(t, laps)
                 return
@@ -5741,6 +5884,7 @@ def run_app() -> None:
 
     # -- HTTP API ---------------------------------------------------------------------------
     def shutdown():
+        MIC_MONITOR.stop()
         ctl.shutdown()
         K.NSApp.terminate_(None)
 

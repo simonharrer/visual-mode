@@ -2,6 +2,11 @@
 
 What changed for you in each version of /visual. `visual-mode update` brings you the latest.
 
+## 1.13.0 (2026-12-09)
+
+- Check your microphone before you record: the options show its input level under the microphone picker,
+  orange when your voice is very quiet.
+
 ## 1.12.1 (2026-12-09)
 
 - "Your voice was very quiet" no longer appears for a batch in which you said nothing (silence, or only the

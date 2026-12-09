@@ -650,6 +650,46 @@ def test_silence_on_the_microphone_is_not_a_quiet_voice():
     assert vm.spoken_voice(level, vm.drop_echoes(said, call)) is None  # the call, heard from the speakers
 
 
+# -- the live level meter --------------------------------------------------------------------------------------------
+
+def test_the_meter_fills_up_to_a_close_microphone_and_tells_a_very_quiet_voice():
+    assert vm.meter_reading([]) == (0.0, False)  # no sound arrives
+    assert vm.meter_reading([-91.0] * 40) == (0.0, False)
+    full, quiet = vm.meter_reading([-70.0] * 30 + [-38.0] * 10)  # speaking, but very quiet
+    assert quiet and 0.4 < full < 0.6
+    assert vm.meter_reading([-38.0] * 10 + [-70.0] * 30)[1]  # the quiet voice a moment ago still counts
+    full, quiet = vm.meter_reading([-60.0] * 20 + [-15.0] * 3)
+    assert full == 1.0 and not quiet
+    assert vm.meter_reading([-50.0] * 5)[0] == pytest.approx(0.2)  # a bar from METER_SPEECH on
+    assert vm.meter_reading([vm.VOICE_QUIET] * 5) == (pytest.approx(0.6), False)
+    assert not vm.meter_reading([-65.0] * 40)[1]  # the room, not a voice
+
+
+def test_the_levels_come_from_the_end_of_the_file_while_it_grows(tmp_path):
+    f = tmp_path / "level.txt"
+    assert vm.read_levels(f) == []
+    lines = "".join(f"frame:{i}    pts:{i * 4800}    pts_time:{i / 10}\nlavfi.astats.Overall.RMS_level={-40 - i % 7}.5\n"
+                    for i in range(200))
+    f.write_text(lines + "frame:200    pts:960000    pts_time:20\nlavfi.astats.Overall.RMS_level=-inf\nframe:201  "
+                 "  pts:964800    pts_time:20.1\nlavfi.astats.Overall.RMS_level=-1")  # the last one: half written
+    levels = vm.read_levels(f, seconds=2)
+    assert len(levels) == 20 and levels[-1] == -91.0 and levels[-2] == -40 - 199 % 7 - 0.5
+    os.utime(f, (vm.now() - 5, vm.now() - 5))
+    assert vm.read_levels(f) == []  # ffmpeg stopped writing: nothing arrives
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+def test_the_level_is_written_every_tenth_of_a_second(monkeypatch, tmp_path):
+    monkeypatch.setattr(vm, "FFMPEG", shutil.which("ffmpeg"))
+    sound = tone(tmp_path / "voice.wav", -38, seconds=2, silence=1)  # 16 kHz: measured at 48 kHz all the same
+    subprocess.run([vm.FFMPEG, "-hide_banner", "-loglevel", "error", "-i", str(sound), "-af",
+                    vm.meter_filter(tmp_path / "level.txt"), "-f", "null", "-"], check=True)
+    levels = vm.read_levels(tmp_path / "level.txt", seconds=10)
+    assert len(levels) == pytest.approx(30, abs=2)
+    assert max(levels) == pytest.approx(-38, abs=1) and levels[-1] < -80
+    assert vm.meter_reading(levels[:20])[1]  # very quiet
+
+
 # -- playing a batch's video -----------------------------------------------------------------------------------------
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
