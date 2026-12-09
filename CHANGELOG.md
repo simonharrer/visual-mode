@@ -6,6 +6,9 @@ What changed for you in each version of /visual. `visual-mode update` brings you
 
 - Check your microphone before you record: the options show its input level under the microphone picker,
   orange when your voice is very quiet.
+- The widget no longer flashes buttons labelled "Button" when it starts: it appears once it is complete.
+- Record answers at once: it shows Starting… until the microphone is ready, which is up to half a second
+  sooner when the call is recorded too.
 
 ## 1.12.1 (2026-12-09)
 

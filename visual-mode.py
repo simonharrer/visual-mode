@@ -762,9 +762,18 @@ class Recorder:
         another prepares while the old one still records, so that nothing said in between is lost. Not under the
         controller's lock: the widget would stand still meanwhile."""
         if self._prepared is None:
-            voice = self.start_voice() if self.audio != "none" and not WINDOWS else None
-            call = self.start_call() if not WINDOWS else None
-            self._prepared = (voice, call)
+            if WINDOWS:
+                self._prepared = (None, None)
+                return
+            # both at once: each waits for its first sound (voice processing about 1.6 s, the call about 0.7 s),
+            # one after the other the button said Starting… for the sum
+            got: dict = {}
+            call = threading.Thread(target=lambda: got.update(call=self.start_call()), daemon=True,
+                                    name=f"call-{self.name}")
+            call.start()
+            voice = self.start_voice() if self.audio != "none" else None
+            call.join()
+            self._prepared = (voice, got.get("call"))
 
     def start_helper(self, kind: str, args: list[str]) -> tuple[subprocess.Popen, int, float] | None:
         """Start vmvoice (kind "vmvoice", the microphone; "vmcall", the Mac's sound) writing into a pipe, and wait
@@ -4303,6 +4312,7 @@ def run_app() -> None:
     COMPACT_HEIGHT = 88
     ACT_SLOW = 0.3  # seconds a clicked action may take before its button shows an hourglass
     WIDGET_MAX_HEIGHT = 322  # everything shown: banner, the agent's status and the history
+    SHOW_WAIT = 1.5  # seconds the widget waits at its start for the first permission check, at most
 
     class VisualModeUI(K.NSObject):
         def build(self):
@@ -4585,9 +4595,27 @@ def run_app() -> None:
             self.fast_until = 0.0  # refresh at full rate until then (right after a click)
             self.slow_logged = 0.0
             self.buildOptions()
-            p.orderFrontRegardless()
-            p.invalidateShadow()
+            # shown by showFilled, once a refresh has filled it in: built, it shows "Button" on every button
+            self.shown, self.built_at, self.perm_known = False, now(), False
+            self.fast_until = now() + SHOW_WAIT  # every refresh a full one until then: shown sooner
             return self
+
+        @objc.python_method
+        def showFilled(self, t):
+            """Show the widget at its start, once it shows what it should: after a full refresh, and once the
+            first permission check has come back (its banner would push everything below it down a moment
+            later), or after SHOW_WAIT seconds when that check takes longer. One refresh after that: AppKit
+            draws a changed layout only at the end of the run loop's pass, and a window ordered in before it
+            shows for a moment what was drawn before (without the banner, and shorter)."""
+            if self.shown or not (self.perm_known or t - self.built_at > SHOW_WAIT):
+                return
+            if not getattr(self, "show_next", False):
+                self.show_next = True
+                return
+            self.shown = True
+            self.panel.orderFrontRegardless()
+            self.panel.invalidateShadow()
+            log("widget shown", after=round(t - self.built_at, 2))
 
         @objc.python_method
         def buildOptions(self):
@@ -4922,7 +4950,10 @@ def run_app() -> None:
             log("ui click: record/pause", enabled=getattr(sender, "vm_enabled", True))
             if not getattr(sender, "vm_enabled", True):
                 return
-            self.act(self.rec, "Pausing…" if ctl.recording else "Starting…", ctl.toggle)
+            if ctl.recording:
+                self.act(self.rec, "Pausing…", ctl.toggle)
+            else:
+                self.act(self.rec, "Starting…", ctl.toggle, slow=0)
 
         def onSend_(self, sender):
             log("ui click: send", enabled=getattr(sender, "vm_enabled", True))
@@ -5515,6 +5546,7 @@ def run_app() -> None:
 
         def onToggleWidget_(self, sender):
             log("menu: show/hide widget", visible=bool(self.panel.isVisible()))
+            self.shown = True  # from now on the menu decides
             if self.panel.isVisible():
                 self.panel.orderOut_(None)
             else:
@@ -5582,12 +5614,14 @@ def run_app() -> None:
             self.act(self.drop, "Discarding…", ctl.discard)
 
         @objc.python_method  # a plain Python helper, not an Objective-C selector
-        def act(self, button, title, fn):
+        def act(self, button, title, fn, slow=ACT_SLOW):
             """Run a clicked action off the main thread. The widget refreshes at full rate meanwhile, so the
-            button turns into its new state at once. Only an action that takes longer than ACT_SLOW shows
-            `title` with an hourglass: shown for the few milliseconds most actions take, it was a flicker."""
+            button turns into its new state at once. Only an action that takes longer than slow (ACT_SLOW) shows
+            `title` with an hourglass: shown for the few milliseconds most actions take, it was a flicker. Record
+            passes 0: starting always takes a while (the microphone's first sound), and the button stayed as it
+            was until then, as if the click had not been taken."""
             clicked = now()
-            self.acting = (button, title, clicked)
+            self.acting = (button, title, clicked - (ACT_SLOW - slow))
             self.fast_until = clicked + 1.5
             button.vm_enabled = False  # a second click while it runs does nothing; the look stays
 
@@ -5693,6 +5727,7 @@ def run_app() -> None:
                     threading.Thread(target=check, daemon=True, name="permissions").start()
             if getattr(self, "perm_found", None) is not None:
                 problems, self.perm_found = self.perm_found, None
+                self.perm_known = True
                 self.banner_btn.setEnabled_(True)
                 if [p["text"] for p in problems] != [p["text"] for p in ctl.permission_problems]:
                     log("permissions", problems=" | ".join(p["text"] for p in problems) or "none")
@@ -5768,6 +5803,8 @@ def run_app() -> None:
                 style_button(acting[0], acting[1], "hourglass", neutral_bg, white, False)
             elif acting:
                 acting[0].vm_enabled = False  # restyled above to its current look: still not clickable
+            if ctl.starting and not rec and not (acting and acting[0] is self.rec):  # a shortcut or the agent
+                style_button(self.rec, "Starting…", "hourglass", neutral_bg, white, False)
             lap("buttons")
 
             # Only what changed goes to AppKit: each call has to win the interpreter lock back from the batch
@@ -5787,6 +5824,8 @@ def run_app() -> None:
                  "dim": K.NSColor.tertiaryLabelColor}[v]()))
             if ctl.sending:
                 sub = "Sending…"
+            elif ctl.starting or (acting and acting[0] is self.rec and not rec):
+                sub = "Starting the microphone…"
             elif rec:
                 sub = "Recording" + (f" · sends in {fmt_dur(ctl.next_auto - t)}"
                                      if ctl.auto and ctl.next_auto else "")
@@ -5870,6 +5909,7 @@ def run_app() -> None:
                         K.NSFontAttributeName: lab.font(), K.NSForegroundColorAttributeName: lab.textColor(),
                         K.NSParagraphStyleAttributeName: self.hist_style}))
             lap("labels/history")
+            self.showFilled(t)
             self.logSlow(t, laps)
 
         @objc.python_method
