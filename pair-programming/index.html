@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pair programming with /visual: the coding agent is the typist</title>
+<meta name="description" content="Pair programming with a coding agent: with /visual, the agent is the typist. The team talks and points, the agent changes the code, and the team reviews the result.">
+<meta name="robots" content="index, follow">
+<meta name="author" content="Simon Harrer">
+<link rel="canonical" href="https://visual-mode.com/pair-programming/">
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="theme-color" content="#0c0b0b">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="visual-mode.com">
+<meta property="og:title" content="Pair programming with /visual: the coding agent is the typist">
+<meta property="og:description" content="Pair programming with a coding agent: the team talks and points, the agent types, and the team reviews the result.">
+<meta property="og:url" content="https://visual-mode.com/pair-programming/">
+<meta property="og:image" content="https://visual-mode.com/assets/social-card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="../assets/fonts/instrument-serif-italic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../styles.css">
+<style>
+  .story { padding-block: clamp(28px, 6vw, 72px); }
+  .story h1 { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: clamp(40px, 6vw, 72px); line-height: 1.05; margin-bottom: 20px; }
+  .story h2 { font-size: clamp(22px, 2.4vw, 28px); margin: 56px 0 16px; }
+  .story p, .story li { color: var(--soft); line-height: 1.6; }
+  .story > p, .story .list li { max-width: 72ch; }
+  .story .lead { font-size: clamp(19px, 1.8vw, 22px); line-height: 1.5; }
+  .story b { color: var(--ink); }
+  .story a { color: var(--ink); }
+  .story .cards { margin-top: 0; }
+  .role { margin-bottom: 16px; font: 600 13px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .quote { margin-top: 36px; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: clamp(26px, 3.4vw, 44px) clamp(22px, 3.6vw, 48px); }
+  .quote blockquote { margin: 0; }
+  .quote .said { font-size: clamp(28px, 3.8vw, 50px); line-height: 1.1; letter-spacing: -.01em; color: var(--ink); max-width: 22em; }
+  .quote figcaption { margin-top: 20px; font-size: 16.5px; color: var(--muted); }
+  .list { padding-left: 22px; }
+  ul.list { list-style: disc; }
+  ol.list { list-style: decimal; }
+  .list li + li { margin-top: 8px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 56px; }
+  .story .btn.primary, .story .btn.primary:hover { color: #121110; }
+  .fine { color: var(--muted); font-size: 14px; margin-top: 28px; }
+</style>
+<script defer src="https://cloud.umami.is/script.js" data-website-id="f9e2ac70-46d7-4293-8c31-76a94aecc902" data-domains="visual-mode.com,www.visual-mode.com"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top wrap">
+  <a class="mark" href="../" aria-label="/visual, home"><img src="../favicon.svg" alt="" width="38" height="38"><span>/visual</span></a>
+  <nav aria-label="Main">
+    <a href="../#how">How it works</a>
+    <a href="../#faq">Questions</a>
+    <a class="pill" href="https://github.com/simonharrer/visual-mode" data-umami-event="github" data-umami-event-placement="nav">GitHub</a>
+    <a class="pill primary" href="../#install" data-umami-event="install-cta">Install</a>
+  </nav>
+</header>
+
+<main id="main" class="story wrap">
+  <p class="eyebrow">Pair programming</p>
+  <h1>The coding agent is the typist</h1>
+  <p class="lead">If you like <a href="https://mob.sh">mob.sh</a>, you will love /visual. In pair programming, as in
+    mob or ensemble programming, one person types and the others discuss, decide and say what to type. /visual gives that seat to
+    the coding agent: the team instructs it as it instructed a human typist, by talking and pointing.</p>
+
+  <figure class="quote">
+    <blockquote><p class="said">“Pair, mob or ensemble programming in combination with a coding agent never felt right. With visual mode, that feeling is back.”</p></blockquote>
+    <figcaption>Simon Harrer, who created mob.sh for remote mob programming, and now /visual</figcaption>
+  </figure>
+
+  <h2>Who does what</h2>
+  <ul class="cards">
+    <li>
+      <span class="role">Typist</span>
+      <h3>The agent types</h3>
+      <p>The coding agent puts your instructions into code. Nobody on the team has to sit at the keyboard and type
+        what the others say.</p>
+    </li>
+    <li>
+      <span class="role">Rest of the team</span>
+      <h3>You talk and point</h3>
+      <p>Everybody else discusses, decides and says what should change while pointing at it, as with a human
+        typist.</p>
+    </li>
+    <li>
+      <span class="role">Review</span>
+      <h3>You review the result</h3>
+      <p>Not the code directly, but what changed: the UI itself, before and after screenshots, before and after
+        architecture diagrams.</p>
+    </li>
+  </ul>
+
+  <h2>Why it works</h2>
+  <ul class="list">
+    <li><b>The agent knows what you mean.</b> It gets a transcript of what was said and, for every sentence, a
+      screenshot of where the cursor rested or clicked. So it knows what “make this bigger” means.</li>
+    <li><b>The agent can take a closer look.</b> When the screenshots do not show enough, it renders more frames
+      from the video of the batch.</li>
+    <li><b>The agent asks back.</b> When it does not know how to solve something, it asks, as a human typist
+      would. Its question shows in the widget at once.</li>
+    <li><b>The agent hears the whole team.</b> In a call, /visual records what the others say too, and their
+      sentences reach the agent as their own lines. This is on by default, so tell them.</li>
+  </ul>
+
+  <h2>A session</h2>
+  <ol class="list">
+    <li><b>Meet in a call.</b> One of you shares the screen, opens the coding agent in the project and types
+      <code>/visual</code>.</li>
+    <li><b>Talk and point.</b> Press Record. Discuss, decide, and say what should change while pointing at it.</li>
+    <li><b>Let the typist type.</b> Press Implement, or let /visual send a batch every few minutes. The agent
+      changes the code while you go on.</li>
+    <li><b>Review together.</b> Look at what changed: the UI itself, and the before and after images in the pull
+      request. You pick where the changes go: a pull request for every batch, or one feature branch.</li>
+  </ol>
+
+  <p class="cta">
+    <a class="btn primary" href="../#install" data-umami-event="install-cta" data-umami-event-placement="pair-programming">Install /visual</a>
+    <a class="btn" href="https://www.remotemobprogramming.org/coding-agents.html" data-umami-event="mob-story">Read the full story</a>
+  </p>
+
+  <p class="fine">The full story is on remotemobprogramming.org:
+    <a href="https://www.remotemobprogramming.org/coding-agents.html">Remote Mob Programming in the Age of Coding Agents</a>.
+    Thanks to Michael Kutz for triggering this framing.</p>
+</main>
+
+<footer class="foot wrap">
+  <a class="mark small" href="../" aria-label="/visual, home"><img src="../favicon.svg" alt="" width="28" height="28"><span>/visual</span></a>
+  <p>An independent open-source project under the MIT licence. Claude and Claude Code are trademarks of Anthropic. This page sets no cookies. Visits are counted with <a href="https://umami.is">Umami</a>, without cookies and without profiles of single visitors.</p>
+  <p><a href="https://simonharrer.com/legal.html">Imprint</a> · <a href="../changelog/">Changelog</a></p>
+</footer>
+</body>
+</html>
