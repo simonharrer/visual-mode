@@ -100,6 +100,8 @@ section p { color: var(--soft); }
 .cards li { background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: clamp(24px, 2.6vw, 34px); display: flex; flex-direction: column; }
 .cards p { margin-top: 12px; flex: 1; }
 .chip { align-self: flex-start; margin-top: 24px; padding: 8px 12px; border-radius: 9px; background: rgba(255, 255, 255, .07); font: 500 13.5px/1.2 var(--mono); color: var(--soft); }
+.more { margin: 22px 4px 10px; font-size: 17px; }
+.more a { color: var(--ink); }
 .warning { margin-top: 18px; border: 2px solid #ffd60a; border-radius: 22px; background: #16140f; overflow: hidden; padding-bottom: clamp(26px, 3.4vw, 44px); }
 .warning .stripe { height: 22px; background: repeating-linear-gradient(-45deg, #ffd60a 0 22px, #16140f 22px 44px); }
 .warning > :not(.stripe) { margin-inline: clamp(22px, 3.6vw, 48px); }

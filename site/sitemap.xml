@@ -4,7 +4,7 @@
         xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
   <url>
     <loc>https://visual-mode.com/</loc>
-    <lastmod>2026-11-29</lastmod>
+    <lastmod>2026-12-12</lastmod>
     <image:image><image:loc>https://visual-mode.com/assets/keyvisual.jpg</image:loc></image:image>
     <image:image><image:loc>https://visual-mode.com/assets/social-card.jpg</image:loc></image:image>
     <video:video>
@@ -23,6 +23,10 @@
       <video:duration>64</video:duration>
       <video:publication_date>2026-11-29</video:publication_date>
     </video:video>
+  </url>
+  <url>
+    <loc>https://visual-mode.com/pair-programming/</loc>
+    <lastmod>2026-12-12</lastmod>
   </url>
   <url>
     <loc>https://visual-mode.com/vs-scrawl/</loc>
