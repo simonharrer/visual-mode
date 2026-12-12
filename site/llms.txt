@@ -32,7 +32,7 @@ No. /visual records the whole display, not a browser tab, so it works with anyth
 
 ### Which coding agents does it work with?
 
-/visual is built for and tested with Claude Code, where it is a plugin: the /visual skill and a monitor that hands Claude each batch as it arrives. Codex and GitHub Copilot (in the CLI and in VS Code) install the same plugin. Other agents that read the Agent Skills format, such as opencode, Codex and Gemini CLI, load the same skill; opencode 1.x also gets a small plugin that puts each batch into the session.
+/visual is built for and tested with Claude Code, where it is a plugin: the /visual skill and a monitor that hands Claude each batch as it arrives. Codex, GitHub Copilot (in the CLI and in VS Code) and Antigravity install the same plugin. Other agents that read the Agent Skills format, such as opencode, Codex and Gemini CLI, load the same skill; opencode 1.x also gets a small plugin that puts each batch into the session.
 
 ### Does my recording leave my computer?
 
@@ -48,7 +48,7 @@ Nothing. /visual is open source under the MIT licence. You bring your own coding
 
 ### How do I install /visual?
 
-Run one line in the terminal: curl -fsSL https://visual-mode.com/install.sh | sh. The installer adds ffmpeg, whisper-cpp and uv with Homebrew if they are missing, downloads the speech model (about 1.6 GB, once) installs the visual-mode plugin for Claude Code and the skill for other coding agents. Then give Screen Recording and Microphone permission to the app your agent runs in, and type /visual in your agent. Already have the tool? Add only the plugin: claude plugin install visual-mode --marketplace simonharrer/visual-mode, in Codex: codex plugin marketplace add simonharrer/visual-mode, then codex plugin add visual-mode@visual-mode, or in the GitHub Copilot CLI: copilot plugin marketplace add simonharrer/visual-mode, then copilot plugin install visual-mode@visual-mode. Claude Code's / menu lists the plugin's skill as /visual-mode:visual; typing /visual works too.
+Run one line in the terminal: curl -fsSL https://visual-mode.com/install.sh | sh. The installer adds ffmpeg, whisper-cpp and uv with Homebrew if they are missing, downloads the speech model (about 1.6 GB, once) installs the visual-mode plugin for Claude Code and the skill for other coding agents. Then give Screen Recording and Microphone permission to the app your agent runs in, and type /visual in your agent. Already have the tool? Add only the plugin: claude plugin install visual-mode --marketplace simonharrer/visual-mode, in Codex: codex plugin marketplace add simonharrer/visual-mode, then codex plugin add visual-mode@visual-mode, or in the GitHub Copilot CLI: copilot plugin marketplace add simonharrer/visual-mode, then copilot plugin install visual-mode@visual-mode, or in the Antigravity CLI: agy plugin install https://github.com/simonharrer/visual-mode. Claude Code's / menu lists the plugin's skill as /visual-mode:visual; typing /visual works too.
 
 ### Where do the changes go?
 

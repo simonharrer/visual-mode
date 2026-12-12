@@ -2,6 +2,10 @@
 
 What changed for you in each version of /visual. `visual-mode update` brings you the latest.
 
+## 1.13.1 (2026-12-12)
+
+- Antigravity can use /visual: `agy plugin install https://github.com/simonharrer/visual-mode` adds the skill to it.
+
 ## 1.13.0 (2026-12-09)
 
 - Check your microphone before you record: the options show its input level under the microphone picker,

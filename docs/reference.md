@@ -156,6 +156,10 @@ In VS Code: **Chat: Install Plugin from Source** with `simonharrer/visual-mode` 
 has no monitors: the skill tells it to run `visual-mode watch --once` in the background and to start it again
 after each batch.
 
+**Antigravity** converts the same plugin when it installs it: `agy plugin install https://github.com/simonharrer/visual-mode` (the Antigravity
+CLI). It gets the skill, not the monitor, so the agent follows `visual-mode watch --once`. `skill install` does not
+cover Antigravity, which does not read `~/.agents/skills`.
+
 **opencode 1.x** can have visual-mode's plugin (`integrations/opencode/visual-mode.js`, copied to
 `~/.config/opencode/plugin/visual-mode.js` by `visual-mode skill install opencode`, or by `skill install` when
 opencode is set up). It adds a `visual_mode_watch` tool: called once, it launches the widget, follows

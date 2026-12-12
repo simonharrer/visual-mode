@@ -12,7 +12,7 @@ captures the whole screen, not just a browser tab, and turns it into batches you
 [![A real session: talking and pointing at the example app; afterwards the agent's four changes and its pull request](media/visual-mode-real-session.gif)](https://visual-mode.com/assets/real-session.mp4)
 
 Built for and tested with Claude Code; the skill also loads in other agents that read the Agent Skills format
-(Codex, Gemini CLI, opencode, …).
+(Codex, GitHub Copilot, Antigravity, Gemini CLI, opencode, …).
 
 ## Install
 
@@ -89,6 +89,17 @@ copilot plugin install visual-mode@visual-mode
 In VS Code (agent plugins enabled), run **Chat: Install Plugin from Source** and enter `simonharrer/visual-mode`;
 VS Code also finds plugins that the Copilot CLI installed. Copilot has no monitors, so the agent follows the
 batches itself: it runs `visual-mode watch --once` in the background and starts it again after each batch.
+
+### Antigravity
+
+Antigravity converts the same plugin when it installs it. With the Antigravity CLI:
+
+```sh
+agy plugin install https://github.com/simonharrer/visual-mode
+```
+
+That brings the `/visual` skill. The installer does not add it: Antigravity does not read `~/.agents/skills`.
+Antigravity has no monitors, so the agent follows the batches with `visual-mode watch --once`.
 
 ### opencode
 
